@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Sky Studio — AI Visual Lesson & Video Creator</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <canvas id="sky" aria-hidden="true"></canvas>
+
+  <div class="app-shell">
+    <!-- Sidebar -->
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-mark">S</div>
+        <div class="brand-text">
+          <strong>Sky Studio</strong>
+          <span>Doubt → Whiteboard Video</span>
+        </div>
+      </div>
+
+      <nav class="nav-list" aria-label="Main navigation">
+        <button class="nav-item active" data-view="chat">
+          <span class="nav-left">💬 Create Lesson</span>
+        </button>
+        <button class="nav-item" data-view="studio">
+          <span class="nav-left">🎬 Video Studio</span>
+          <span class="nav-badge" id="badge-jobs" hidden>1</span>
+        </button>
+        <button class="nav-item" data-view="library">
+          <span class="nav-left">📚 Library</span>
+          <span class="nav-badge" id="badge-videos">0</span>
+        </button>
+        <button class="nav-item" data-view="pipeline">
+          <span class="nav-left">⚙ Pipeline Status</span>
+          <span class="nav-badge" id="badge-tools">…</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-section">
+        <div class="section-label">
+          <span>Recent Chats</span>
+          <button class="btn-ghost sm" id="new-chat-btn" type="button">+ New</button>
+        </div>
+        <div class="history-list" id="chat-history"></div>
+      </div>
+
+      <div class="sidebar-footer">
+        <div class="mini-status" id="mini-tool-dots"></div>
+        <div class="footer-actions">
+          <span id="conn-label" class="topbar-sub">Checking tools…</span>
+          <button class="btn-ghost sm" id="theme-toggle" type="button" title="Toggle light/dark mode">◐</button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <main class="workspace">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="btn-ghost sm mobile-menu-btn" id="menu-btn" type="button">☰</button>
+          <div>
+            <h1 id="view-title">Create Lesson</h1>
+            <div class="topbar-sub" id="view-sub">Ask any doubt — preview interactively or render a narrated MP4</div>
+          </div>
+        </div>
+        <div class="topbar-right">
+          <select id="model-select" aria-label="Ollama model" hidden></select>
+          <button class="btn-soft sm" id="open-studio-btn" type="button">Open Studio</button>
+        </div>
+      </header>
+
+      <!-- VIEW 1: Chat / Create -->
+      <section class="view active" id="view-chat">
+        <div class="chat-log" id="chat-log" aria-live="polite"></div>
+        <div class="composer-wrap">
+          <div class="quick-chips" id="quick-chips">
+            <button class="chip-btn" type="button">Explain binary search</button>
+            <button class="chip-btn" type="button">How does bubble sort work?</button>
+            <button class="chip-btn" type="button">How do clouds form?</button>
+            <button class="chip-btn" type="button">Stack vs Queue</button>
+          </div>
+          <form class="composer" id="chat-form">
+            <textarea id="chat-input" rows="1" placeholder="Ask any doubt (e.g., Explain binary search, recursion, photosynthesis)…"></textarea>
+            <button class="btn-primary" id="send-btn" type="submit">Create Lesson</button>
+          </form>
+        </div>
+      </section>
+
+      <!-- VIEW 2: Storyboard Studio & Render Console -->
+      <section class="view" id="view-studio">
+        <div class="studio-grid">
+          <div class="studio-col">
+            <div class="panel">
+              <div class="panel-head">
+                <h3>Lesson Storyboard</h3>
+                <button class="btn-ghost sm" id="add-scene-btn" type="button">+ Add Scene</button>
+              </div>
+              <div class="field-row">
+                <div class="field">
+                  <label for="st-title">Lesson Title</label>
+                  <input type="text" id="st-title" placeholder="Binary search: find 38" />
+                </div>
+                <div class="field">
+                  <label for="st-topic">Topic</label>
+                  <input type="text" id="st-topic" placeholder="Algorithms" />
+                </div>
+              </div>
+              <div class="field">
+                <label for="st-summary">Summary</label>
+                <input type="text" id="st-summary" placeholder="One sentence summary shown on the intro title card" />
+              </div>
+            </div>
+
+            <div id="scene-list" style="display:flex;flex-direction:column;gap:10px;"></div>
+          </div>
+
+          <div class="studio-col">
+            <div class="panel">
+              <div class="panel-head">
+                <h3>Live Stage Preview</h3>
+                <span class="topbar-sub" id="preview-hint">Updates as you edit</span>
+              </div>
+              <div id="studio-preview"></div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-head">
+                <h3>Render Settings (MP4)</h3>
+                <span class="topbar-sub" id="engine-flow-label">Pillow → Piper / FFmpeg → Final MP4</span>
+              </div>
+              <div class="field">
+                <label for="opt-engine">Animation Engine</label>
+                <select id="opt-engine">
+                  <option value="whiteboard" selected>Whiteboard (Pillow + Piper/FFmpeg + FFmpeg)</option>
+                  <option value="manim">Manim (Manim + Piper + MoviePy + FFmpeg)</option>
+                </select>
+              </div>
+              <div class="field-row three">
+                <div class="field">
+                  <label for="opt-quality">Quality</label>
+                  <select id="opt-quality">
+                    <option value="low">Draft (480p)</option>
+                    <option value="medium" selected>HD (720p)</option>
+                    <option value="high">Full HD (1080p)</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="opt-theme">Board Theme</label>
+                  <select id="opt-theme">
+                    <option value="whiteboard" selected>Whiteboard</option>
+                    <option value="chalkboard">Chalkboard</option>
+                    <option value="navy">Blueprint Navy</option>
+                    <option value="sky">Azure Sky</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="opt-speed">Voice Speed</label>
+                  <select id="opt-speed">
+                    <option value="0.85">0.85× Slow</option>
+                    <option value="1.0" selected>1.0× Normal</option>
+                    <option value="1.15">1.15× Brisk</option>
+                  </select>
+                </div>
+              </div>
+              <div class="field">
+                <label for="opt-voice">Voice Model (Piper → FFmpeg fallback)</label>
+                <select id="opt-voice">
+                  <option value="en_US-lessac-medium">en_US-lessac-medium</option>
+                </select>
+              </div>
+              <label class="toggle-line">
+                <input type="checkbox" id="opt-intro" checked />
+                Include intro whiteboard title card &amp; generate .srt subtitles
+              </label>
+              <button class="btn-accent" id="render-btn" type="button">🖊 Render Whiteboard MP4</button>
+              <div id="render-warning" class="msg-notice" hidden></div>
+            </div>
+
+            <div class="panel" id="job-panel" hidden>
+              <div class="panel-head">
+                <h3 id="job-title">Render Progress</h3>
+                <button class="btn-danger sm" id="job-cancel-btn" type="button" hidden>Cancel</button>
+              </div>
+              <div class="job-stages" id="job-stages">
+                <div class="stage-badge" data-stage="voice">1. Voice + SRT</div>
+                <div class="stage-badge" data-stage="whiteboard">2. Whiteboard</div>
+                <div class="stage-badge" data-stage="ffmpeg">3. FFmpeg MP4</div>
+              </div>
+              <progress class="job-progress" id="job-progress" max="100" value="0"></progress>
+              <div class="topbar-sub" id="job-message">Waiting…</div>
+              <div id="job-result"></div>
+              <pre class="job-logs" id="job-logs"></pre>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 3: Video Library -->
+      <section class="view" id="view-library">
+        <div class="scroll-view">
+          <div class="panel-head">
+            <div>
+              <h3>Rendered Video Library</h3>
+              <span class="topbar-sub">Real MP4 videos created by your 5-tool pipeline and demo renders</span>
+            </div>
+            <button class="btn-ghost sm" id="refresh-library-btn" type="button">↻ Refresh</button>
+          </div>
+          <div class="video-grid" id="video-grid"></div>
+        </div>
+      </section>
+
+      <!-- VIEW 4: Pipeline Status -->
+      <section class="view" id="view-pipeline">
+        <div class="scroll-view">
+          <div class="pipe-flow-card">
+            <div class="panel-head" style="margin-bottom:10px;">
+              <div>
+                <h3>Whiteboard AI Video Pipeline</h3>
+                <span class="topbar-sub">Uses Ollama (lecturer prompt), Python Pillow (whiteboard), Piper/FFmpeg (voice + subtitles), and FFmpeg (final MP4)</span>
+              </div>
+              <button class="btn-primary sm" id="refresh-status-btn" type="button">↻ Re-check Tools</button>
+            </div>
+            <div class="pipeline-ribbon" style="justify-content:flex-start;margin-bottom:0;">
+              <span class="pipe-chip">Student Doubt</span>
+              <span class="pipe-arrow">→</span>
+              <span class="pipe-chip">Ollama · Teaching Agent</span>
+              <span class="pipe-arrow">→</span>
+              <span class="pipe-chip">Pillow · Whiteboard</span>
+              <span class="pipe-arrow">→</span>
+              <span class="pipe-chip">Piper / FFmpeg · Voice + SRT</span>
+              <span class="pipe-arrow">→</span>
+              <span class="pipe-chip">FFmpeg · Final MP4</span>
+            </div>
+          </div>
+
+          <div class="tool-grid" id="tool-grid"></div>
+
+          <div class="panel">
+            <h3>Fast Whiteboard Setup (No Manim Required!)</h3>
+            <p class="topbar-sub">
+              Run <code>setup.ps1</code> in PowerShell to install <strong>Pillow</strong> and <strong>FFmpeg</strong> (<code>imageio-ffmpeg</code>),
+              and optionally add Piper TTS + the <code>en_US-lessac-medium</code> voice model.
+            </p>
+            <div class="cmd-box">
+              <code>python -m pip install pillow imageio-ffmpeg</code>
+              <button class="btn-ghost sm copy-btn" data-copy="python -m pip install pillow imageio-ffmpeg" type="button">Copy</button>
+            </div>
+            <p class="topbar-sub" style="margin-top:6px;">Run <code>whiteboard.py</code> directly in your terminal:</p>
+            <div class="cmd-box">
+              <code>python whiteboard.py --demo</code>
+              <button class="btn-ghost sm copy-btn" data-copy="python whiteboard.py --demo" type="button">Copy</button>
+            </div>
+            <p class="topbar-sub" style="margin-top:6px;">Full setup script (adds Piper voice model + optional Manim/MoviePy):</p>
+            <div class="cmd-box">
+              <code>powershell -ExecutionPolicy Bypass -File .\setup.ps1</code>
+              <button class="btn-ghost sm copy-btn" data-copy="powershell -ExecutionPolicy Bypass -File .\setup.ps1" type="button">Copy</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Video Theater Modal -->
+  <div class="modal-backdrop" id="video-modal" hidden>
+    <div class="modal">
+      <div class="modal-head">
+        <div>
+          <strong id="vm-title" style="font-size:1.1rem;"></strong>
+          <div class="topbar-sub" id="vm-meta"></div>
+        </div>
+        <button class="btn-ghost sm" id="vm-close" type="button">✕ Close</button>
+      </div>
+      <video id="vm-player" controls playsinline></video>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <a class="btn-primary sm" id="vm-download" download>⬇ Download MP4</a>
+        <a class="btn-ghost sm" id="vm-srt" download hidden>💬 Subtitles (.srt)</a>
+        <button class="btn-soft sm" id="vm-edit" type="button">✎ Edit Storyboard &amp; Re-render</button>
+        <button class="btn-danger sm" id="vm-delete" type="button">🗑 Delete</button>
+      </div>
+      <div class="chapter-list" id="vm-chapters"></div>
+    </div>
+  </div>
+
+  <script src="/static/sky.js"></script>
+  <script src="/static/player.js"></script>
+  <script src="/static/app.js"></script>
+</body>
+</html>
